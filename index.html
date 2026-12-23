@@ -1675,6 +1675,7 @@ function buildBook(){
   book.innerHTML = '';
   computeLayout();
   computeLeaves();
+  activePageEl = null;
 
   const base = document.createElement('div');
   base.className = 'book-base';
@@ -1826,7 +1827,8 @@ function renderPageContent(face, index){
     ta.placeholder = ta.value.length ? '' : 'Escribe aquí tus recuerdos...';
     saveSoon();
   });
-  ta.addEventListener('focus', () => { activePageEl = { face, index }; });
+ face.addEventListener('pointerdown', () => setActivePage(index, face), true);
+  ta.addEventListener('focus', () => setActivePage(index, face));
 
   setupDrawing(canvas, page, face);
   renderStickers(stickers, page);
@@ -1897,6 +1899,8 @@ function setupDrawing(canvas, page, face){
 
   canvas.addEventListener('pointerdown', (e) => {
     if(state.mode !== 'draw') return;
+       const pIdx = state.pages.indexOf(page);
+  if(pIdx >= 0) setActivePage(pIdx, face);
     if(activeId !== null) return;
     if(e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -2162,6 +2166,8 @@ function setupStickerLayer(layer, page, face){
 
   layer.addEventListener('pointerdown', (e) => {
     if(state.mode !== 'sticker') return;
+       const pIdx = state.pages.indexOf(page);
+  if(pIdx >= 0) setActivePage(pIdx, face);
     e.preventDefault();
     const stickerEl = e.target.closest('.sticker');
     const stickerId = stickerEl ? stickerEl.dataset.id : null;
@@ -2384,7 +2390,24 @@ function handleImageFiles(e){
 /* ============================================================================
    9. NAVEGACIÓN
    ========================================================================== */
+function getVisiblePageIndices(){
+  const res = [];
+  $$('.page-face').forEach(f => {
+    const idx = parseInt(f.dataset.pageIndex, 10);
+    if(!isNaN(idx)) res.push(idx);
+  });
+  return res;
+}
+
+function setActivePage(index, face){
+  activePageEl = { index, face: face || null };
+}
+
 function getActivePageIndex(){
+  if(activePageEl && typeof activePageEl.index === 'number'){
+    const visible = getVisiblePageIndices();
+    if(visible.includes(activePageEl.index)) return activePageEl.index;
+  }
   const cur = state.currentLeaf;
   if(single){
     const leaf = leaves[cur];
@@ -2425,6 +2448,7 @@ function flipTo(n){
   if(n === prev) return;
   selected.clear();
   activePointers.clear();
+  activePageEl = null;
   const book = $('#book');
   const els = $$('.leaf', book);
   const base = Math.min(prev, n);
@@ -2526,17 +2550,57 @@ function buildStickerPanel(){
    11. UNDO / REDO
    ========================================================================== */
 function undoLast(){
-  const idx = getActivePageIndex();
-  if(idx < 0){ toast('Abre una página'); return; }
-  const page = state.pages[idx];
-  if(!page.undo || !page.undo.length){ toast('Nada que deshacer'); return; }
+  const visible = getVisiblePageIndices();
+  let idx = getActivePageIndex();
+  if(!visible.includes(idx)) idx = visible[0] !== undefined ? visible[0] : -1;
+
+  let page = idx >= 0 ? state.pages[idx] : null;
+  if(!page || !page.undo || !page.undo.length){
+    for(const vIdx of visible){
+      const p = state.pages[vIdx];
+      if(p && p.undo && p.undo.length){ idx = vIdx; page = p; break; }
+    }
+  }
+  if(!page || !page.undo || !page.undo.length){ toast('Nada que deshacer'); return; }
+
+  const face = $$('.page-face').find(f => f.dataset.pageIndex === String(idx));
+  setActivePage(idx, face);
+
   page.redo = page.redo || [];
   page.redo.push(page.drawing || '');
   const prev = page.undo.pop();
   page.drawing = prev;
+
   applyDrawingToCanvas(page, idx);
   saveSoon();
   toast('Deshecho');
+}
+
+function redoLast(){
+  const visible = getVisiblePageIndices();
+  let idx = getActivePageIndex();
+  if(!visible.includes(idx)) idx = visible[0] !== undefined ? visible[0] : -1;
+
+  let page = idx >= 0 ? state.pages[idx] : null;
+  if(!page || !page.redo || !page.redo.length){
+    for(const vIdx of visible){
+      const p = state.pages[vIdx];
+      if(p && p.redo && p.redo.length){ idx = vIdx; page = p; break; }
+    }
+  }
+  if(!page || !page.redo || !page.redo.length){ toast('Nada que rehacer'); return; }
+
+  const face = $$('.page-face').find(f => f.dataset.pageIndex === String(idx));
+  setActivePage(idx, face);
+
+  page.undo = page.undo || [];
+  page.undo.push(page.drawing || '');
+  const next = page.redo.pop();
+  page.drawing = next;
+
+  applyDrawingToCanvas(page, idx);
+  saveSoon();
+  toast('Rehecho');
 }
 function redoLast(){
   const idx = getActivePageIndex();
