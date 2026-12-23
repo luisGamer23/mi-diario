@@ -787,7 +787,8 @@ input,textarea{font-family:inherit;}
   #toolbar{padding:4px;}
 }
 @media (prefers-reduced-motion:reduce){
-  *{transition-duration:.01ms !important;animation-duration:.01ms !important;}
+  *{transition-duration:.01ms !important;animation-duration:.01ms !important;animation-iteration-count:1 !important;}
+  .login-icon{animation:none !important;}
 }
 </style>
 </head>
@@ -2786,11 +2787,26 @@ function bindGlobalEvents(){
   $('#btnNext').addEventListener('click', nextPage);
 
   /* TOOLBAR */
-  $$('#toolbar .tool[data-mode]').forEach(btn => {
+      $$('#toolbar .tool[data-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       const m = btn.dataset.mode;
-      if(state.mode === m) updateSubpanels();
-      else setMode(m);
+      const panelMap = { draw: 'drawPanel', sticker: 'stickerPanel' };
+      const panelId  = panelMap[m];
+      const panel    = panelId ? document.getElementById(panelId) : null;
+
+      if(state.mode === m){
+        if(panel){
+          const wasOpen = panel.classList.contains('open');
+          document.getElementById('drawPanel').classList.remove('open');
+          document.getElementById('stickerPanel').classList.remove('open');
+          if(!wasOpen){
+            panel.classList.add('open');
+            if(m === 'draw') refreshColorUI();
+          }
+        }
+      } else {
+        setMode(m);
+      }
     });
   });
   $('#btnEraser').addEventListener('click', () => {
@@ -2937,6 +2953,22 @@ function bindGlobalEvents(){
 
   /* GUARDAR AL SALIR */
   window.addEventListener('beforeunload', () => { saveLocal(); });
+     /* Cerrar subpaneles al tocar fuera */
+  document.addEventListener('pointerdown', (e) => {
+    const t = e.target;
+    const inPanel   = t.closest && t.closest('.subpanel');
+    const inToolbar = t.closest && t.closest('#toolbar');
+    const inCanvas  = t.closest && t.closest('.page-canvas');
+    const inSticks  = t.closest && t.closest('.page-stickers');
+    const inText    = t.closest && t.closest('.page-text');
+    const inSet     = t.closest && (t.closest('#settings') || t.closest('#settingsBackdrop'));
+    const inLogin   = t.closest && t.closest('#login');
+
+    if(!inPanel && !inToolbar && !inCanvas && !inSticks && !inText && !inSet && !inLogin){
+      document.getElementById('drawPanel').classList.remove('open');
+      document.getElementById('stickerPanel').classList.remove('open');
+    }
+  }, true);
   document.addEventListener('visibilitychange', () => {
     if(document.visibilityState === 'hidden') saveLocal();
   });
