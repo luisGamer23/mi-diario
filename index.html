@@ -2929,8 +2929,14 @@ function bindGlobalEvents(){
   /* RESIZE */
   let resizeTimer = null;
   window.addEventListener('resize', () => {
+    const ae = document.activeElement;
+    if(ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) return;
+
     if(resizeTimer) clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
+      const ae2 = document.activeElement;
+      if(ae2 && (ae2.tagName === 'TEXTAREA' || ae2.tagName === 'INPUT')) return;
+
       const wasSingle = single;
       computeLayout();
       const nowSingle = single;
