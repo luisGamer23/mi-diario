@@ -1049,6 +1049,7 @@ const DRIVE_SAVE_DELAY = 1800;
    1. CONSTANTES
    ========================================================================== */
 const STORE_KEY   = 'diario3d.v1';
+const TOKEN_KEY   = 'diario3d.token.v1';
 const CANVAS_W    = 700;
 const CANVAS_H    = 966;
 const MAX_UNDO    = 12;
@@ -1265,7 +1266,34 @@ function ensureEvenPages(){
 /* ============================================================================
    5. GOOGLE DRIVE
    ========================================================================== */
-function waitForGoogle(){
+function saveToken(resp){
+  if(!resp || !resp.access_token) return;
+  const expiry = Date.now() + ((resp.expires_in || 3600) * 1000) - 60000;
+  try{
+    localStorage.setItem(TOKEN_KEY, JSON.stringify({
+      access_token: resp.access_token,
+      expiry
+    }));
+  }catch(_){}
+}
+
+function clearToken(){
+  try{ localStorage.removeItem(TOKEN_KEY); }catch(_){}
+}
+
+function restoreToken(){
+  try{
+    const raw = localStorage.getItem(TOKEN_KEY);
+    if(!raw) return false;
+    const t = JSON.parse(raw);
+    if(!t || !t.access_token || !t.expiry) return false;
+    if(Date.now() >= t.expiry){ clearToken(); return false; }
+    accessToken = t.access_token;
+    tokenExpiry = t.expiry;
+    return true;
+  }catch(_){ return false; }
+} 
+   function waitForGoogle(){
   return new Promise(resolve => {
     const t0 = Date.now();
     const check = () => {
@@ -1340,7 +1368,7 @@ function requestToken(silent){
     };
 
     try{
-      tokenClient.requestAccessToken({ prompt: silent ? '' : 'consent' });
+      tokenClient.requestAccessToken({ prompt: '' });
     }catch(e){
       clearTimeout(timer);
       if(!resolved){
@@ -1503,8 +1531,9 @@ async function handleTokenResponse(resp){
 
   accessToken = resp.access_token;
   tokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000) - 60000;
-
-  try{
+  saveToken(resp);
+   
+   try{
     const info = await fetchUserInfo();
 
     state.driveLoggedIn = true;
@@ -1517,11 +1546,22 @@ async function handleTokenResponse(resp){
     toast('Conectado con Google');
     setCloudStatus('syncing');
 
-    const loaded = await loadFromDrive();
+    let loaded = false;
+    let loadError = false;
+
+    try{
+      loaded = await loadFromDrive();
+    }catch(err){
+      loadError = true;
+      console.error('loadFromDrive:', err);
+    }
+
     if(loaded){
       toast('Diario cargado desde Drive');
+    }else if(!loadError){
+      await saveToDrive().catch(err => console.warn(err));
     }else{
-      await saveToDrive();
+      toast('No se pudo leer Drive. Se usará la copia local.');
     }
 
     saveLocal();
