@@ -960,7 +960,7 @@ input,textarea{font-family:inherit;}
         </svg>
         Perfil
       </h3>
-      <label>Nombre del diario</label>
+      <label>Nombre de mi niña</label>
       <input id="setName" type="text" maxlength="24" placeholder="Tu nombre">
     </section>
 
@@ -1030,7 +1030,7 @@ input,textarea{font-family:inherit;}
 
 <script>
 /* ============================================================================
-   ██  DIARIO 3D — CON GOOGLE DRIVE
+   ██  Mi niña — CON GOOGLE DRIVE
    ============================================================================ */
 
 'use strict';
@@ -1759,6 +1759,7 @@ function fillFace(face, spec, side){
 }
 
 function renderCover(face){
+     face.innerHTML = '';
   const c = state.cover;
   const title = c.title || state.user || 'Mi Diario';
 
