@@ -342,7 +342,7 @@ input,textarea{font-family:inherit;}
   transition:filter .18s, opacity .18s;
   user-select:none;-webkit-user-select:none;
   z-index:1;
-   pointer-events:auto;
+  pointer-events:auto;
 }
 .sticker:active{cursor:grabbing;}
 .sticker.selected{
@@ -1136,7 +1136,7 @@ let state = defaultState();
 let single = false;
 let leaves = [];
 let selected = new Set();
-   let isTurning = false;
+let isTurning = false;
 let flipTimer = null;
 let activePageEl = null;
 const activePointers = new Map();
@@ -1294,8 +1294,9 @@ function restoreToken(){
     tokenExpiry = t.expiry;
     return true;
   }catch(_){ return false; }
-} 
-   function waitForGoogle(){
+}
+
+function waitForGoogle(){
   return new Promise(resolve => {
     const t0 = Date.now();
     const check = () => {
@@ -1320,6 +1321,9 @@ function initGoogleAuth(){
     return;
   }
   if(tokenClient) return;
+  if(typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2){
+    return;
+  }
 
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: GOOGLE_CLIENT_ID,
@@ -1370,7 +1374,7 @@ function requestToken(silent){
     };
 
     try{
-      tokenClient.requestAccessToken({ prompt: '' });
+      tokenClient.requestAccessToken({ prompt: silent ? '' : 'consent' });
     }catch(e){
       clearTimeout(timer);
       if(!resolved){
@@ -1534,8 +1538,8 @@ async function handleTokenResponse(resp){
   accessToken = resp.access_token;
   tokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000) - 60000;
   saveToken(resp);
-   
-   try{
+
+  try{
     const info = await fetchUserInfo();
 
     state.driveLoggedIn = true;
@@ -1598,10 +1602,27 @@ function googleLoginClick(){
   }
   if(!tokenClient){
     initGoogleAuth();
-    if(!tokenClient){
-      toast('Espera un momento...');
-      return;
-    }
+  }
+  if(!tokenClient){
+    waitForGoogle().then(ok => {
+      if(!ok){
+        toast('No se pudo cargar Google. Revisa tu conexión.');
+        return;
+      }
+      initGoogleAuth();
+      if(!tokenClient){
+        toast('No se pudo iniciar Google.');
+        return;
+      }
+      requestToken(false).then(resp => {
+        if(resp && resp.access_token){
+          handleTokenResponse(resp);
+        }else if(resp && resp.error){
+          console.warn('Login cancelled or error:', resp.error);
+        }
+      });
+    });
+    return;
   }
   requestToken(false).then(resp => {
     if(resp && resp.access_token){
@@ -1674,6 +1695,10 @@ function computeLeaves(){
 
 function buildBook(){
   const book = $('#book');
+  if(flipTimer){ clearTimeout(flipTimer); flipTimer = null; }
+  isTurning = false;
+  book.classList.remove('turning');
+
   book.innerHTML = '';
   computeLayout();
   computeLeaves();
@@ -1762,7 +1787,7 @@ function fillFace(face, spec, side){
 }
 
 function renderCover(face){
-     face.innerHTML = '';
+  face.innerHTML = '';
   const c = state.cover;
   const title = c.title || state.user || 'Mi Diario';
 
@@ -1829,16 +1854,16 @@ function renderPageContent(face, index){
     ta.placeholder = ta.value.length ? '' : 'Escribe aquí tus recuerdos mi niña';
     saveSoon();
   });
- face.addEventListener('pointerdown', (e) => {
-  setActivePage(index, face);
-  if(!(e.target && e.target.closest && e.target.closest('.sticker'))){
-    if(selected.size > 0){
-      selected.clear();
-      const layer = $('.page-stickers', face);
-      if(layer) refreshSelectionVisual(layer);
+  face.addEventListener('pointerdown', (e) => {
+    setActivePage(index, face);
+    if(!(e.target && e.target.closest && e.target.closest('.sticker'))){
+      if(selected.size > 0){
+        selected.clear();
+        const layer = $('.page-stickers', face);
+        if(layer) refreshSelectionVisual(layer);
+      }
     }
-  }
-}, true);
+  }, true);
   ta.addEventListener('focus', () => setActivePage(index, face));
 
   setupDrawing(canvas, page, face);
@@ -1910,8 +1935,8 @@ function setupDrawing(canvas, page, face){
 
   canvas.addEventListener('pointerdown', (e) => {
     if(state.mode !== 'draw') return;
-       const pIdx = state.pages.indexOf(page);
-  if(pIdx >= 0) setActivePage(pIdx, face);
+    const pIdx = state.pages.indexOf(page);
+    if(pIdx >= 0) setActivePage(pIdx, face);
     if(activeId !== null) return;
     if(e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
     e.preventDefault();
@@ -2171,13 +2196,13 @@ function setupStickerLayer(layer, page, face){
     toast('Grupo deshecho');
   }
 
-    layer.addEventListener('contextmenu', (e) => {
+  layer.addEventListener('contextmenu', (e) => {
     if(e.target && e.target.closest && e.target.closest('.sticker')) e.preventDefault();
   });
 
-    layer.addEventListener('pointerdown', (e) => {
-       const pIdx = state.pages.indexOf(page);
-  if(pIdx >= 0) setActivePage(pIdx, face);
+  layer.addEventListener('pointerdown', (e) => {
+    const pIdx = state.pages.indexOf(page);
+    if(pIdx >= 0) setActivePage(pIdx, face);
     e.preventDefault();
     const stickerEl = e.target && e.target.closest ? e.target.closest('.sticker') : null;
     const stickerId = stickerEl ? stickerEl.dataset.id : null;
@@ -2270,7 +2295,7 @@ function setupStickerLayer(layer, page, face){
     activePointers.delete(e.pointerId);
 
     if(activePointers.size === 0){
-    layer.style.pointerEvents = '';
+      layer.style.pointerEvents = '';
       if(mode === 'drag' && dragMoved && dragSnapshot){
         const toDelete = selectedStickers().filter(s => s.x < 0 || s.x > 1 || s.y < 0 || s.y > 1);
         if(toDelete.length > 0){
@@ -2462,7 +2487,7 @@ function flipTo(n){
   isTurning = true;
   selected.clear();
   activePointers.clear();
-     $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
+  $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
   $$('.page-stickers').forEach(l => { l.style.pointerEvents = ''; });
   activePageEl = null;
 
@@ -2504,7 +2529,7 @@ function setMode(mode){
   state.eraser = false;
   selected.clear();
   activePointers.clear();
-     $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
+  $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
   $$('.page-stickers').forEach(l => { l.style.pointerEvents = ''; });
   applyModeToAll();
   updateToolbar();
@@ -2625,19 +2650,6 @@ function redoLast(){
   const next = page.redo.pop();
   page.drawing = next;
 
-  applyDrawingToCanvas(page, idx);
-  saveSoon();
-  toast('Rehecho');
-}
-function redoLast(){
-  const idx = getActivePageIndex();
-  if(idx < 0){ toast('Abre una página'); return; }
-  const page = state.pages[idx];
-  if(!page.redo || !page.redo.length){ toast('Nada que rehacer'); return; }
-  page.undo = page.undo || [];
-  page.undo.push(page.drawing || '');
-  const next = page.redo.pop();
-  page.drawing = next;
   applyDrawingToCanvas(page, idx);
   saveSoon();
   toast('Rehecho');
@@ -2813,7 +2825,7 @@ function bindGlobalEvents(){
   $('#btnNext').addEventListener('click', nextPage);
 
   /* TOOLBAR */
-      $$('#toolbar .tool[data-mode]').forEach(btn => {
+  $$('#toolbar .tool[data-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
       const m = btn.dataset.mode;
       const panelMap = { draw: 'drawPanel', sticker: 'stickerPanel' };
@@ -2985,7 +2997,8 @@ function bindGlobalEvents(){
 
   /* GUARDAR AL SALIR */
   window.addEventListener('beforeunload', () => { saveLocal(); });
-     /* Cerrar subpaneles al tocar fuera */
+
+  /* Cerrar subpaneles al tocar fuera */
   document.addEventListener('pointerdown', (e) => {
     const t = e.target;
     const inPanel   = t.closest && t.closest('.subpanel');
@@ -3025,13 +3038,15 @@ function rebuildVisibleLeaves(){
 async function init(){
   const loaded = loadState();
 
-  await waitForGoogle();
-  if(isGoogleConfigured()) initGoogleAuth();
-
   bindGlobalEvents();
 
+  const googleOk = await waitForGoogle();
+  if(isGoogleConfigured() && googleOk){
+    initGoogleAuth();
+  }
+
   /* Si tenemos sesión Drive guardada, intentar refrescar en silencio */
-  if(loaded && state.driveLoggedIn && isGoogleConfigured()){
+  if(loaded && state.driveLoggedIn && isGoogleConfigured() && googleOk){
     const ok = await silentRefresh();
     if(ok){
       setCloudStatus('syncing');
