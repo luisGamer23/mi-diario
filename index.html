@@ -1320,6 +1320,9 @@ function initGoogleAuth(){
     return;
   }
   if(tokenClient) return;
+  if(typeof google === 'undefined' || !google.accounts || !google.accounts.oauth2){
+    return;
+  }
 
   tokenClient = google.accounts.oauth2.initTokenClient({
     client_id: GOOGLE_CLIENT_ID,
@@ -1591,17 +1594,30 @@ async function silentRefresh(){
   return true;
 }
 
-function googleLoginClick(){
-  if(!isGoogleConfigured()){
-    toast('Google Drive no está configurado');
-    return;
-  }
+function startGoogleLoginFlow(){
   if(!tokenClient){
     initGoogleAuth();
-    if(!tokenClient){
-      toast('Espera un momento...');
-      return;
-    }
+  }
+  if(!tokenClient){
+    waitForGoogle().then(ok => {
+      if(ok){
+        initGoogleAuth();
+        if(tokenClient){
+          requestToken(false).then(resp => {
+            if(resp && resp.access_token){
+              handleTokenResponse(resp);
+            }else if(resp && resp.error){
+              console.warn('Login cancelled or error:', resp.error);
+            }
+          });
+        }else{
+          toast('No se pudo iniciar Google');
+        }
+      }else{
+        toast('No se pudo cargar Google. Revisa tu conexión.');
+      }
+    });
+    return;
   }
   requestToken(false).then(resp => {
     if(resp && resp.access_token){
@@ -1610,6 +1626,14 @@ function googleLoginClick(){
       console.warn('Login cancelled or error:', resp.error);
     }
   });
+}
+
+function googleLoginClick(){
+  if(!isGoogleConfigured()){
+    toast('Google Drive no está configurado');
+    return;
+  }
+  startGoogleLoginFlow();
 }
 
 /* ============================================================================
@@ -3013,10 +3037,10 @@ function rebuildVisibleLeaves(){
 async function init(){
   const loaded = loadState();
 
-  await waitForGoogle();
-  if(isGoogleConfigured()) initGoogleAuth();
-
   bindGlobalEvents();
+
+  const googleOk = await waitForGoogle();
+  if(isGoogleConfigured() && googleOk) initGoogleAuth();
 
   /* Si tenemos sesión Drive guardada, intentar refrescar en silencio */
   if(loaded && state.driveLoggedIn && isGoogleConfigured()){
