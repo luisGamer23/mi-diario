@@ -344,6 +344,7 @@ input,textarea{font-family:inherit;}
   user-select:none;-webkit-user-select:none;
   will-change:transform;
   z-index:1;
+   pointer-events:auto;
 }
 .sticker:active{cursor:grabbing;}
 .sticker.selected{
@@ -1828,7 +1829,16 @@ function renderPageContent(face, index){
     ta.placeholder = ta.value.length ? '' : 'Escribe aquí tus recuerdos...';
     saveSoon();
   });
- face.addEventListener('pointerdown', () => setActivePage(index, face), true);
+ face.addEventListener('pointerdown', (e) => {
+  setActivePage(index, face);
+  if(!(e.target && e.target.closest && e.target.closest('.sticker'))){
+    if(selected.size > 0){
+      selected.clear();
+      const layer = $('.page-stickers', face);
+      if(layer) refreshSelectionVisual(layer);
+    }
+  }
+}, true);
   ta.addEventListener('focus', () => setActivePage(index, face));
 
   setupDrawing(canvas, page, face);
@@ -2161,17 +2171,17 @@ function setupStickerLayer(layer, page, face){
     toast('Grupo deshecho');
   }
 
-  layer.addEventListener('contextmenu', (e) => {
-    if(state.mode === 'sticker' && e.target.closest('.sticker')) e.preventDefault();
+    layer.addEventListener('contextmenu', (e) => {
+    if(e.target && e.target.closest && e.target.closest('.sticker')) e.preventDefault();
   });
 
-  layer.addEventListener('pointerdown', (e) => {
-    if(state.mode !== 'sticker') return;
+    layer.addEventListener('pointerdown', (e) => {
        const pIdx = state.pages.indexOf(page);
   if(pIdx >= 0) setActivePage(pIdx, face);
     e.preventDefault();
-    const stickerEl = e.target.closest('.sticker');
+    const stickerEl = e.target && e.target.closest ? e.target.closest('.sticker') : null;
     const stickerId = stickerEl ? stickerEl.dataset.id : null;
+    if(stickerEl) layer.style.pointerEvents = 'auto';
 
     activePointers.set(e.pointerId, {
       x: e.clientX, y: e.clientY,
@@ -2236,7 +2246,6 @@ function setupStickerLayer(layer, page, face){
   layer.addEventListener('pointermove', (e) => {
     const ptr = activePointers.get(e.pointerId);
     if(!ptr) return;
-    if(state.mode !== 'sticker') return;
     e.preventDefault();
     ptr.x = e.clientX;
     ptr.y = e.clientY;
@@ -2261,6 +2270,7 @@ function setupStickerLayer(layer, page, face){
     activePointers.delete(e.pointerId);
 
     if(activePointers.size === 0){
+    layer.style.pointerEvents = '';
       if(mode === 'drag' && dragMoved && dragSnapshot){
         const toDelete = selectedStickers().filter(s => s.x < 0 || s.x > 1 || s.y < 0 || s.y > 1);
         if(toDelete.length > 0){
@@ -2449,6 +2459,8 @@ function flipTo(n){
   if(n === prev) return;
   selected.clear();
   activePointers.clear();
+     $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
+  $$('.page-stickers').forEach(l => { l.style.pointerEvents = ''; });
   activePageEl = null;
   const book = $('#book');
   const els = $$('.leaf', book);
@@ -2480,6 +2492,8 @@ function setMode(mode){
   state.eraser = false;
   selected.clear();
   activePointers.clear();
+     $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
+  $$('.page-stickers').forEach(l => { l.style.pointerEvents = ''; });
   applyModeToAll();
   updateToolbar();
   updateSubpanels();
@@ -2907,7 +2921,7 @@ function bindGlobalEvents(){
        (e.key.toLowerCase() === 'y' && (e.ctrlKey || e.metaKey))){
       e.preventDefault(); redoLast();
     }
-    if((e.key === 'Delete' || e.key === 'Backspace') && state.mode === 'sticker' && selected.size > 0){
+    if((e.key === 'Delete' || e.key === 'Backspace') && if((e.key === 'Delete' || e.key === 'Backspace') && selected.size > 0){
       e.preventDefault();
       const idx = getActivePageIndex();
       if(idx >= 0){
