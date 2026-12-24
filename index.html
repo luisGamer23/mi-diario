@@ -237,7 +237,6 @@ input,textarea{font-family:inherit;}
   transform-origin:left center;
   transform-style:preserve-3d;
   transition:transform .82s cubic-bezier(.22,.85,.3,1);
-  will-change:transform;
 }
 #book.spread .leaf{left:50%;width:50%;}
 #book.single .leaf{left:0;width:100%;}
@@ -342,7 +341,6 @@ input,textarea{font-family:inherit;}
   filter:drop-shadow(0 5px 7px rgba(0,0,0,.42));
   transition:filter .18s, opacity .18s;
   user-select:none;-webkit-user-select:none;
-  will-change:transform;
   z-index:1;
    pointer-events:auto;
 }
@@ -1138,6 +1136,8 @@ let state = defaultState();
 let single = false;
 let leaves = [];
 let selected = new Set();
+   let isTurning = false;
+let flipTimer = null;
 let activePageEl = null;
 const activePointers = new Map();
 
@@ -1721,11 +1721,11 @@ function updateLeaves(force){
     el.classList.toggle('flipped', flipped);
     el.style.zIndex = flipped ? String(i) : String(total - i + 10);
 
-    const near = Math.abs(i - cur) <= 1;
+    const near = Math.abs(i - cur) <= 2;
     if(near && !el.dataset.filled){
       fillLeaf(el, i);
       el.dataset.filled = '1';
-    }else if(!near && el.dataset.filled && !force){
+    }else if(!near && el.dataset.filled && !force && !isTurning){
       clearLeaf(el);
       delete el.dataset.filled;
     }
@@ -2457,23 +2457,35 @@ function flipTo(n){
   n = clamp(n, 0, leaves.length);
   const prev = state.currentLeaf;
   if(n === prev) return;
+  if(isTurning) return;
+
+  isTurning = true;
   selected.clear();
   activePointers.clear();
-     $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
+  $$('.sticker.selected').forEach(el => el.classList.remove('selected'));
   $$('.page-stickers').forEach(l => { l.style.pointerEvents = ''; });
   activePageEl = null;
+
   const book = $('#book');
+  book.classList.add('turning');
   const els = $$('.leaf', book);
   const base = Math.min(prev, n);
   const lo = Math.min(prev, n), hi = Math.max(prev, n);
   for(let i = lo; i < hi; i++){
     if(els[i]) els[i].style.zIndex = String(900 - (i - base));
   }
+
   state.currentLeaf = n;
   updateLeaves();
   updatePageIndicator();
-  saveSoon();
-  setTimeout(() => updateLeaves(), 860);
+
+  if(flipTimer) clearTimeout(flipTimer);
+  flipTimer = setTimeout(() => {
+    flipTimer = null;
+    isTurning = false;
+    book.classList.remove('turning');
+    updateLeaves();
+  }, 860);
 }
 function nextPage(){ flipTo(state.currentLeaf + 1); }
 function prevPage(){ flipTo(state.currentLeaf - 1); }
