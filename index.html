@@ -2933,7 +2933,7 @@ function bindGlobalEvents(){
        (e.key.toLowerCase() === 'y' && (e.ctrlKey || e.metaKey))){
       e.preventDefault(); redoLast();
     }
-    if((e.key === 'Delete' || e.key === 'Backspace') && if((e.key === 'Delete' || e.key === 'Backspace') && selected.size > 0){
+    if((e.key === 'Delete' || e.key === 'Backspace') && selected.size > 0){
       e.preventDefault();
       const idx = getActivePageIndex();
       if(idx >= 0){
