@@ -1799,7 +1799,7 @@ function renderPageContent(face, index){
   const ta = document.createElement('textarea');
   ta.className = 'page-text';
   ta.value = page.text || '';
-  ta.placeholder = (page.text || '').length ? '' : 'Escribe aquí tus recuerdos...';
+  ta.placeholder = (page.text || '').length ? '' : 'Escribe aquí tus recuerdos mi niña';
   ta.spellcheck = false;
   ta.setAttribute('autocorrect', 'off');
   ta.setAttribute('autocapitalize', 'sentences');
@@ -1826,7 +1826,7 @@ function renderPageContent(face, index){
 
   ta.addEventListener('input', () => {
     page.text = ta.value;
-    ta.placeholder = ta.value.length ? '' : 'Escribe aquí tus recuerdos...';
+    ta.placeholder = ta.value.length ? '' : 'Escribe aquí tus recuerdos mi niña';
     saveSoon();
   });
  face.addEventListener('pointerdown', (e) => {
